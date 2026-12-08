@@ -1,0 +1,84 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: callpipeline
+      POSTGRES_USER: callpipeline_owner
+      POSTGRES_PASSWORD: ${POSTGRES_OWNER_PASSWORD:-owner_dev_pw}
+      CALLPIPELINE_APP_PASSWORD: ${CALLPIPELINE_APP_PASSWORD:-app_dev_pw}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U callpipeline_owner -d callpipeline"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  crm-mock:
+    build: ./crm-mock
+    environment:
+      CHAOS: ${CHAOS:-1}
+    ports:
+      - "8080:8080"
+    volumes:
+      - crmdata:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Queues every recording in the manifest, then exits. Safe to run again: nothing is duplicated or reset.
+  ingest:
+    build: .
+    image: callpipeline:local
+    command: ["dotnet", "cli/CallPipeline.Cli.dll", "ingest", "/data/manifest.json"]
+    environment:
+      CALLPIPELINE_DB: &callpipeline_db Host=postgres;Database=callpipeline;Username=callpipeline_app;Password=${CALLPIPELINE_APP_PASSWORD:-app_dev_pw}
+    volumes: &audio
+      - ./manifest.json:/data/manifest.json:ro
+      - ./recordings:/data/recordings:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Polls the queue, so it does not wait for ingest. Run more with: docker compose up --scale worker=3
+  worker:
+    image: callpipeline:local
+    command: ["dotnet", "worker/CallPipeline.Worker.dll"]
+    environment:
+      CALLPIPELINE_DB: *callpipeline_db
+      CALLPIPELINE_AUDIO_ROOT: /data
+      CRM_BASE_URL: http://crm-mock:8080/
+      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+    volumes: *audio
+    depends_on:
+      postgres:
+        condition: service_healthy
+      crm-mock:
+        condition: service_healthy
+      ingest:
+        condition: service_started
+
+  api:
+    image: callpipeline:local
+    command: ["dotnet", "api/CallPipeline.Api.dll"]
+    environment:
+      CALLPIPELINE_DB: *callpipeline_db
+      ASPNETCORE_HTTP_PORTS: "8080"
+    ports:
+      - "${API_HOST_PORT:-8000}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ingest:
+        condition: service_started
+
+volumes:
+  pgdata:
+  crmdata:

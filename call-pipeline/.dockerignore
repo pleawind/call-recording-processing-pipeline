@@ -1,0 +1,8 @@
+# Keep secrets, audio and build output out of the image.
+.env
+.git
+recordings/
+tests/
+**/bin/
+**/obj/
+crm-mock/

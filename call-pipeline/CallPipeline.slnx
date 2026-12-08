@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CallPipeline.Api/CallPipeline.Api.csproj" />
+    <Project Path="src/CallPipeline.Cli/CallPipeline.Cli.csproj" />
+    <Project Path="src/CallPipeline.Core/CallPipeline.Core.csproj" />
+    <Project Path="src/CallPipeline.Infrastructure/CallPipeline.Infrastructure.csproj" />
+    <Project Path="src/CallPipeline.Worker/CallPipeline.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CallPipeline.Tests/CallPipeline.Tests.csproj" />
+  </Folder>
+</Solution>

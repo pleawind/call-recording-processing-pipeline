@@ -1,0 +1,12 @@
+.env
+__pycache__/
+node_modules/
+.venv/
+*.log
+crm-mock/state.json
+crm-mock/state.tmp
+bin/
+obj/
+.vs/
+*.user
+TestResults/
